@@ -11,11 +11,9 @@
 # 
 
 import logging
-
 from apscheduler.schedulers.background import BackgroundScheduler
 
 import programmingtheiot.common.ConfigConst as ConfigConst
-
 from programmingtheiot.common.ConfigUtil import ConfigUtil
 from programmingtheiot.common.IDataMessageListener import IDataMessageListener
 
@@ -24,23 +22,70 @@ from programmingtheiot.cda.system.SystemMemUtilTask import SystemMemUtilTask
 
 from programmingtheiot.data.SystemPerformanceData import SystemPerformanceData
 
+
 class SystemPerformanceManager(object):
 	"""
-	Shell representation of class for student implementation.
-	
+	Manages system performance tasks like CPU and memory monitoring.
 	"""
 
 	def __init__(self):
-		pass
+		# Create config utility instance
+		self.configUtil = ConfigUtil()
+
+		# Read poll rate from config
+		self.pollRate = self.configUtil.getInteger(
+			section = ConfigConst.CONSTRAINED_DEVICE,
+			key = ConfigConst.POLL_CYCLES_KEY,
+			defaultVal = ConfigConst.DEFAULT_POLL_CYCLES
+		)
+
+		# Read device location from config
+		self.locationID = self.configUtil.getProperty(
+			section = ConfigConst.CONSTRAINED_DEVICE,
+			key = ConfigConst.DEVICE_LOCATION_ID_KEY,
+			defaultVal = ConfigConst.NOT_SET
+		)
+
+		# Validate poll rate
+		if self.pollRate <= 0:
+			self.pollRate = ConfigConst.DEFAULT_POLL_CYCLES
+
+		# Listener placeholder
+		self.dataMsgListener = None
+
+		# Setup scheduler (can be expanded later)
+		self.scheduler = BackgroundScheduler()
+		self.scheduler.add_job( \
+							self.handleTelemetry, 'interval', seconds = self.pollRate, \
+							max_instances = 2, coalesce = True, misfire_grace_time = 15)
+	
+		self.cpuUtilTask = SystemCpuUtilTask()
+		self.memUtilTask = SystemMemUtilTask()
 
 	def handleTelemetry(self):
-		pass
+		# TODO: implement CPU + Memory task execution
+		cpuUtilPct = self.cpuUtilTask.getTelemetryValue()
+		memUtilPct = self.memUtilTask.getTelemetryValue()
+	
+		logging.debug('CPU utilization is %s percent, and memory utilization is %s percent.', str(cpuUtilPct), str(memUtilPct))
 		
 	def setDataMessageListener(self, listener: IDataMessageListener) -> bool:
 		pass
 	
 	def startManager(self):
-		pass
+		logging.info("Starting SystemPerformanceManager...")
+	
+		if not self.scheduler.running:
+			self.scheduler.start()
+			logging.info("Started SystemPerformanceManager.")
+		else:
+			logging.warning("SystemPerformanceManager scheduler already started. Ignoring.")
 		
 	def stopManager(self):
-		pass
+		logging.info("Stopping SystemPerformanceManager...")
+	
+		try:
+			self.scheduler.shutdown()
+			logging.info("Stopped SystemPerformanceManager.")
+		except:
+			logging.warning("SystemPerformanceManager scheduler already stopped. Ignoring.")
