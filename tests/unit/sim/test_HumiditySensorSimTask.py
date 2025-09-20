@@ -33,8 +33,9 @@ class HumiditySensorSimTaskTest(unittest.TestCase):
 		pass
 
 	def tearDown(self):
-		pass
-
+		pass\
+		
+	#@unittest.skip("Ignore for now.")
 	def testGenerateTelemetry(self):
 		sd = self.hSimTask.generateTelemetry()
 		
